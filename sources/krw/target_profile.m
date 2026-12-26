@@ -527,8 +527,8 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroMapCount = 1,
     },
     {
-        .identifier = "iphone17,5-24A446",
-        .machine = "iPhone17,5",
+        .identifier = "iphone17,3-24A446",
+        .machine = "iPhone17,3",
         .build = "24A446",
         .capabilities = KRWCapabilityBootKCRead |
             KRWCapabilityBootKCWrite |
