@@ -1,0 +1,27 @@
+workflows:
+  build-demo-ipa:
+    name: Build Demo IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    scripts:
+      - name: Build Xcode project
+        script: |
+          SCHEME=$(xcodebuild -list -project Terminus.xcodeproj | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
+          echo "Found scheme: $SCHEME"
+          xcodebuild -project Terminus.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64e \
+            PRODUCT_NAME=Demo \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            SYMROOT=build
+      - name: Package IPA
+        script: |
+          mkdir -p Payload
+          cp -r build/Release-iphoneos/*.app Payload/
+          zip -r Demo.ipa Payload
+    artifacts:
+      - Demo.ipa
