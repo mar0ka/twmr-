@@ -1,27 +1,23 @@
 workflows:
-  build-demo-ipa:
-    name: Build Demo IPA
+  find-offsets:
+    name: Find iPhone17,3 Offsets
     instance_type: mac_mini_m2
-    max_build_duration: 30
+    max_build_duration: 20
     scripts:
-      - name: Build Xcode project
+      - name: Run OffsetFinder2 for iPhone17,3
         script: |
-          SCHEME=$(xcodebuild -list -project Terminus.xcodeproj | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
-          echo "Found scheme: $SCHEME"
-          xcodebuild -project Terminus.xcodeproj \
-            -scheme "$SCHEME" \
-            -configuration Release \
-            -sdk iphoneos \
-            ARCHS=arm64e \
-            PRODUCT_NAME=Demo \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            SYMROOT=build
-      - name: Package IPA
-        script: |
-          mkdir -p Payload
-          cp -r build/Release-iphoneos/*.app Payload/
-          zip -r Demo.ipa Payload
-    artifacts:
-      - Demo.ipa
+          git remote add upstream https://github.com || true
+          git fetch upstream pull/6/head:pr6
+          git checkout pr6
+          python3 -m pip install --quiet requests remotezip pyimg4 capstone
+          IPSW_URL=$(python3 -c 'import requests; r=requests.get("https://ipsw.me").json(); print([x["url"] for x in r["firmwares"] if x["buildid"]=="24A446"][0])')
+          echo "IPSW URL: $IPSW_URL"
+          find . -maxdepth 3 -iname "*offset*" -o -iname "*profile*"
+          if [ -f tools/OffsetFinder2/run.sh ]; then
+            cd tools/OffsetFinder2
+            chmod +x run.sh
+            ./run.sh "$IPSW_URL"
+          else
+            SCRIPT=$(find . -maxdepth 3 -name "*.py" | grep -iE "offset|profile" | head -n 1)
+            python3 "$SCRIPT" "$IPSW_URL"
+          fi
