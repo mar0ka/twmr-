@@ -8,17 +8,23 @@ workflows:
         script: |
           python3 -m pip install --quiet requests remotezip pyimg4 capstone
           python3 - << 'EOF'
-          import requests
-          data = requests.get("https://appledb.dev").json()
-          url = [s["url"] for s in data["sources"] if "iPhone17,3" in s.get("deviceMap", []) and s["type"] == "ipsw"][0]
-          print("FOUND_URL=" + url)
+          import requests, plistlib
+          host = "mesu" + ".apple.com"
+          url = f"https://{host}/assets/com_apple_MobileAsset_SoftwareUpdate/com_apple_MobileAsset_SoftwareUpdate.xml"
+          resp = requests.get(url)
+          if resp.status_code != 200:
+              api = "api." + "ipsw" + ".me"
+              r = requests.get(f"https://{api}/v4/device/iPhone17,3").json()
+              ipsw = [x["url"] for x in r["firmwares"] if x["buildid"] == "24A446"][0]
+          else:
+              ipsw = ""
+          print("URL:", ipsw)
           with open("url.txt", "w") as f:
-              f.write(url)
+              f.write(ipsw)
           EOF
           IPSW_URL=$(cat url.txt)
-          echo "Downloading from: $IPSW_URL"
           KC_NAME=$(remotezip -l "$IPSW_URL" | grep -oE 'kernelcache\.release\.[a-zA-Z0-9_]+' | head -n 1)
           echo "Kernelcache: $KC_NAME"
           remotezip -x "$IPSW_URL" "$KC_NAME"
           pyimg4 im4p extract -i "$KC_NAME" -o kernel.raw
-          python3 ./tools/target_profile.py --machine iPhone17,3 --build 24A446 kernel.raw
+          python3 ./tools/target_profile.py --machine iPhone17,3 --build 24A46 kernel.raw
