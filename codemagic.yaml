@@ -7,7 +7,7 @@ workflows:
       - name: Fetch PR 13 and patch for iPhone17,3
         script: |
           REPO="https://github.com"
-          git remote add upstream "$REPO" || true
+          git remote add upstream "${REPO}Revealer-team/Terminus.git" || true
           git fetch upstream pull/13/head:pr13
           git checkout pr13
           find . -type f \( -name "*.m" -o -name "*.h" -o -name "*.swift" -o -name "*.c" \) -exec sed -i '' 's/iphone17,5/iphone17,3/g; s/iPhone17,5/iPhone17,3/g' {} +
@@ -23,11 +23,11 @@ workflows:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            SYMROOT=build
+            CONFIGURATION_BUILD_DIR="$PWD/out_app"
       - name: Package IPA
         script: |
           mkdir -p Payload
-          cp -r build/Release-iphoneos/*.app Payload/
+          cp -r out_app/*.app Payload/
           zip -r RevealerDemo-iPhone16.ipa Payload
     artifacts:
       - RevealerDemo-iPhone16.ipa
