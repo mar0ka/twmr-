@@ -1,30 +1,33 @@
 workflows:
-  find-offsets:
-    name: Find iPhone17,3 Offsets
+  build-r-demo:
+    name: Build Revealer R Demo (iPhone 16)
     instance_type: mac_mini_m2
     max_build_duration: 20
     scripts:
-      - name: Generate iPhone17,3 profile
+      - name: Fetch PR 13 and patch for iPhone17,3
         script: |
-          python3 -m pip install --quiet requests remotezip pyimg4 capstone
-          python3 - << 'EOF'
-          import requests, plistlib
-          host = "mesu" + ".apple.com"
-          url = f"https://{host}/assets/com_apple_MobileAsset_SoftwareUpdate/com_apple_MobileAsset_SoftwareUpdate.xml"
-          resp = requests.get(url)
-          if resp.status_code != 200:
-              api = "api." + "ipsw" + ".me"
-              r = requests.get(f"https://{api}/v4/device/iPhone17,3").json()
-              ipsw = [x["url"] for x in r["firmwares"] if x["buildid"] == "24A446"][0]
-          else:
-              ipsw = ""
-          print("URL:", ipsw)
-          with open("url.txt", "w") as f:
-              f.write(ipsw)
-          EOF
-          IPSW_URL=$(cat url.txt)
-          KC_NAME=$(remotezip -l "$IPSW_URL" | grep -oE 'kernelcache\.release\.[a-zA-Z0-9_]+' | head -n 1)
-          echo "Kernelcache: $KC_NAME"
-          remotezip -x "$IPSW_URL" "$KC_NAME"
-          pyimg4 im4p extract -i "$KC_NAME" -o kernel.raw
-          python3 ./tools/target_profile.py --machine iPhone17,3 --build 24A46 kernel.raw
+          REPO="https://github.com"
+          git remote add upstream "$REPO" || true
+          git fetch upstream pull/13/head:pr13
+          git checkout pr13
+          find . -type f \( -name "*.m" -o -name "*.h" -o -name "*.swift" -o -name "*.c" \) -exec sed -i '' 's/iphone17,5/iphone17,3/g; s/iPhone17,5/iPhone17,3/g' {} +
+      - name: Build Demo Xcode project
+        script: |
+          SCHEME=$(xcodebuild -list -project demo/Demo.xcodeproj | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
+          echo "Found scheme: $SCHEME"
+          xcodebuild -project demo/Demo.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64e \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            SYMROOT=build
+      - name: Package IPA
+        script: |
+          mkdir -p Payload
+          cp -r build/Release-iphoneos/*.app Payload/
+          zip -r RevealerDemo-iPhone16.ipa Payload
+    artifacts:
+      - RevealerDemo-iPhone16.ipa
